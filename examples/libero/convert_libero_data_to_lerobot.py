@@ -18,6 +18,20 @@ The resulting dataset will get saved to the $HF_LEROBOT_HOME directory.
 Running this conversion script will take approximately 30 minutes.
 """
 
+
+"""
+1. 原始数据集：
+--data_dir传入原始数据集路径
+不同数据集文件名:RAW_DATASET_NAMES
+原始数据集格式定义:RLDS (tensorflow_datasets)
+
+2. 输出数据集(lerobot格式):
+输出数据集路径： $HF_LEROBOT_HOME/your_hf_username/libero
+
+3. 运行脚本命令示例：
+uv run examples/libero/convert_libero_data_to_lerobot.py --data_dir /path/to/your/data 
+"""
+
 import shutil
 
 from lerobot.common.datasets.lerobot_dataset import HF_LEROBOT_HOME
@@ -25,7 +39,9 @@ from lerobot.common.datasets.lerobot_dataset import LeRobotDataset
 import tensorflow_datasets as tfds
 import tyro
 
+# 文件夹
 REPO_NAME = "your_hf_username/libero"  # Name of the output dataset, also used for the Hugging Face Hub
+# 定义原始数据集文件夹名称
 RAW_DATASET_NAMES = [
     "libero_10_no_noops",
     "libero_goal_no_noops",
@@ -33,7 +49,7 @@ RAW_DATASET_NAMES = [
     "libero_spatial_no_noops",
 ]  # For simplicity we will combine multiple Libero datasets into one training dataset
 
-
+# 外部传入--data_dir= 参数，定义原始数据集路径
 def main(data_dir: str, *, push_to_hub: bool = False):
     # Clean up any existing dataset in the output directory
     output_path = HF_LEROBOT_HOME / REPO_NAME
@@ -43,6 +59,7 @@ def main(data_dir: str, *, push_to_hub: bool = False):
     # Create LeRobot dataset, define features to store
     # OpenPi assumes that proprio is stored in `state` and actions in `action`
     # LeRobot assumes that dtype of image data is `image`
+    # lerobot定义的数据集类
     dataset = LeRobotDataset.create(
         repo_id=REPO_NAME,
         robot_type="panda",
@@ -75,6 +92,7 @@ def main(data_dir: str, *, push_to_hub: bool = False):
 
     # Loop over raw Libero datasets and write episodes to the LeRobot dataset
     # You can modify this for your own data format
+    # ldq 原始数据集格式定义
     for raw_dataset_name in RAW_DATASET_NAMES:
         raw_dataset = tfds.load(raw_dataset_name, data_dir=data_dir, split="train")
         for episode in raw_dataset:
@@ -88,7 +106,7 @@ def main(data_dir: str, *, push_to_hub: bool = False):
                         "task": step["language_instruction"].decode(),
                     }
                 )
-            dataset.save_episode()
+            dataset.save_episode() # lerobot定义的数据集保存
 
     # Optionally push to the Hugging Face Hub
     if push_to_hub:
