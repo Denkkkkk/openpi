@@ -1,54 +1,84 @@
 # Run with:
 # docker compose -f examples/libero/compose.yml up --build
+# 说明：本文件启动两个服务：LIBERO 评测客户端 + openpi policy server
 services:
   runtime:
+    # LIBERO 仿真与评测客户端容器
     image: libero
     depends_on:
       - openpi_server
     build:
+      # 以当前目录上两级为根目录
       context: ../..
+      # 使用 LIBERO 客户端的 Dockerfile
       dockerfile: examples/libero/Dockerfile
+    # 让容器具备 init 进程，避免僵尸进程
     init: true
+    # 分配 TTY 便于日志查看
     tty: true
+    # 使用宿主机网络（客户端直连 0.0.0.0:8000）
     network_mode: host
+    # 需要特权权限（图形/仿真兼容性）
     privileged: true
     volumes:
+      # 挂载当前目录到容器 /app
       - $PWD:/app
+      # 数据输出目录（视频等）
       - ../../data:/data
+      # X11 socket（可选可视化）
       - /tmp/.X11-unix:/tmp/.X11-unix:ro
     environment:
+      # 宿主机传给客户端脚本的参数
       - CLIENT_ARGS
+      # X11 显示变量
       - DISPLAY=$DISPLAY
+      # MuJoCo 渲染后端（默认 egl，可切 glx）
       - MUJOCO_GL=${MUJOCO_GL:-egl}
     deploy:
       resources:
         reservations:
           devices:
+            # 申请 GPU
             - driver: nvidia
               count: 1
               capabilities: [gpu]
 
   openpi_server:
+    # openpi policy server 容器
     image: openpi_server
     build:
+      # 以仓库根目录为构建上下文
       context: ../..
+      # 使用 policy server 的 Dockerfile
       dockerfile: scripts/docker/serve_policy.Dockerfile
+    # 让容器具备 init 进程
     init: true
+    # 分配 TTY 便于日志查看
     tty: true
+    # 使用宿主机网络
     network_mode: host
     volumes:
+      # 挂载当前目录到容器 /app
       - $PWD:/app
+      # 模型缓存目录（可通过 OPENPI_DATA_HOME 覆盖）
       - ${OPENPI_DATA_HOME:-~/.cache/openpi}:/openpi_assets
     environment:
+      # 传给 serve_policy.py 的参数
       - SERVER_ARGS
+      # 容器内模型缓存路径
       - OPENPI_DATA_HOME=/openpi_assets
+      # 标记运行于 Docker
       - IS_DOCKER=true
+      - http_proxy
+      - https_proxy
+      - all_proxy
 
     # Comment out this block if not running on a machine with GPUs.
     deploy:
       resources:
         reservations:
           devices:
+            # 申请 GPU
             - driver: nvidia
               count: 1
-              capabilities: [gpu]
+              capabilities: [gpu] # Run with:

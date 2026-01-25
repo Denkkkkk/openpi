@@ -66,40 +66,53 @@ class Policy(BasePolicy):
 
     @override
     def infer(self, obs: dict, *, noise: np.ndarray | None = None) -> dict:  # type: ignore[misc]
+        # 核心推理入口：
+        # 1) 拷贝输入 -> 2) 输入变换 -> 3) 批处理 + 设备转换
+        # 4) sample_actions -> 5) 去批处理 + 输出变换 -> 6) 计时信息。
+
         # Make a copy since transformations may modify the inputs in place.
         inputs = jax.tree.map(lambda x: x, obs)
+        # 应用预处理（例如图像解码、状态拼接、prompt 处理）。
         inputs = self._input_transform(inputs)
         if not self._is_pytorch_model:
-            # Make a batch and convert to jax.Array.
+            # JAX 路径：添加 batch 维度并转换为 jax.Array。
             inputs = jax.tree.map(lambda x: jnp.asarray(x)[np.newaxis, ...], inputs)
+            # 为随机策略推进 RNG。
             self._rng, sample_rng_or_pytorch_device = jax.random.split(self._rng)
         else:
-            # Convert inputs to PyTorch tensors and move to correct device
+            # PyTorch 路径：转换为张量并移动到目标设备。
             inputs = jax.tree.map(lambda x: torch.from_numpy(np.array(x)).to(self._pytorch_device)[None, ...], inputs)
             sample_rng_or_pytorch_device = self._pytorch_device
 
-        # Prepare kwargs for sample_actions
+        # 为 sample_actions 准备参数（如扩散噪声、温度等）。
         sample_kwargs = dict(self._sample_kwargs)
         if noise is not None:
+            # 噪声需匹配动作 horizon 形状；必要时添加 batch 维度。
             noise = torch.from_numpy(noise).to(self._pytorch_device) if self._is_pytorch_model else jnp.asarray(noise)
 
             if noise.ndim == 2:  # If noise is (action_horizon, action_dim), add batch dimension
                 noise = noise[None, ...]  # Make it (1, action_horizon, action_dim)
             sample_kwargs["noise"] = noise
 
+        # 将原始 dict 转为模型期望的 Observation。
         observation = _model.Observation.from_dict(inputs)
         start_time = time.monotonic()
+        # 模型前向：返回动作序列（以及可选的其他状态输出）。
         outputs = {
             "state": inputs["state"],
             "actions": self._sample_actions(sample_rng_or_pytorch_device, observation, **sample_kwargs),
         }
         model_time = time.monotonic() - start_time
         if self._is_pytorch_model:
+            # 分离张量并去除 batch 维度，输出为 numpy。
             outputs = jax.tree.map(lambda x: np.asarray(x[0, ...].detach().cpu()), outputs)
         else:
+            # 转换 JAX 数组并去除 batch 维度。
             outputs = jax.tree.map(lambda x: np.asarray(x[0, ...]), outputs)
 
+        # 输出后处理（如动作缩放、格式转换）。
         outputs = self._output_transform(outputs)
+        # 附加计时信息用于监控/基准测试。
         outputs["policy_timing"] = {
             "infer_ms": model_time * 1000,
         }

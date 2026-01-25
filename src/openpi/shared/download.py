@@ -83,6 +83,7 @@ def maybe_download(url: str, *, force_download: bool = False, **kwargs) -> pathl
             # Download the data to a local cache.
             logger.info(f"Downloading {url} to {local_path}")
             scratch_path = local_path.with_suffix(".partial")
+            
             _download_fsspec(url, scratch_path, **kwargs)
 
             shutil.move(scratch_path, local_path)

@@ -83,6 +83,21 @@ We also provide "expert" checkpoints for various robot platforms and tasks. Thes
 
 By default, checkpoints are automatically downloaded from `gs://openpi-assets` and are cached in `~/.cache/openpi` when needed. You can overwrite the download path by setting the `OPENPI_DATA_HOME` environment variable.
 
+To download all pretrained checkpoints into the repo-local `checkpoints` folder, run:
+
+```bash
+uv run scripts/download_checkpoints.py
+```
+
+You can also limit downloads to base or fine-tuned checkpoints:
+
+```bash
+uv run scripts/download_checkpoints.py --subset base
+uv run scripts/download_checkpoints.py --subset finetuned
+```
+
+If you need a custom location, pass `--output-dir` (this sets `OPENPI_DATA_HOME` internally).
+
 
 
 

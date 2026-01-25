@@ -32,9 +32,11 @@ class WebsocketPolicyServer:
         logging.getLogger("websockets.server").setLevel(logging.INFO)
 
     def serve_forever(self) -> None:
+        # 运行 asyncio 服务循环直到进程结束。
         asyncio.run(self.run())
 
     async def run(self):
+        # 创建绑定 host/port 的 WebSocket 服务器。`_health_check` 处理 /healthz。
         async with _server.serve(
             self._handler,
             self._host,
@@ -43,21 +45,25 @@ class WebsocketPolicyServer:
             max_size=None,
             process_request=_health_check,
         ) as server:
+            # 阻塞并持续提供服务。
             await server.serve_forever()
 
     async def _handler(self, websocket: _server.ServerConnection):
         logger.info(f"Connection from {websocket.remote_address} opened")
         packer = msgpack_numpy.Packer()
 
+        # 首帧：向客户端发送策略元数据。
         await websocket.send(packer.pack(self._metadata))
 
         prev_total_time = None
         while True:
             try:
                 start_time = time.monotonic()
+                # 接收客户端发来的观测字典（msgpack 编码）。
                 obs = msgpack_numpy.unpackb(await websocket.recv())
 
                 infer_time = time.monotonic()
+                # 核心推理：通过策略将观测映射为动作字典。
                 action = self._policy.infer(obs)
                 infer_time = time.monotonic() - infer_time
 
@@ -68,6 +74,7 @@ class WebsocketPolicyServer:
                     # We can only record the last total time since we also want to include the send time.
                     action["server_timing"]["prev_total_ms"] = prev_total_time * 1000
 
+                # 将动作字典返回给客户端（msgpack 编码）。
                 await websocket.send(packer.pack(action))
                 prev_total_time = time.monotonic() - start_time
 

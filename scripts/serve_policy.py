@@ -3,6 +3,7 @@ import enum
 import logging
 import socket
 
+# 是一个基于类型注解/数据类的命令行解析库，会把 CLI 参数自动解析成你定义的数据类实例。
 import tyro
 
 from openpi.policies import policy as _policy
@@ -20,6 +21,7 @@ class EnvMode(enum.Enum):
     LIBERO = "libero"
 
 
+# 声明一个数据结构体类，且@dataclasses.dataclass装饰器会自动生成__init__构造函数，直接传参可以传进去。
 @dataclasses.dataclass
 class Checkpoint:
     """Load a policy from a trained checkpoint."""
@@ -89,25 +91,31 @@ def create_policy(args: Args) -> _policy.Policy:
     """Create a policy from the given arguments."""
     match args.policy:
         case Checkpoint():
+            # 从指定配置 + checkpoint 目录加载训练好的策略。
+            # 这里会解析模型配置、加载权重，并返回可直接推理的 Policy。
             return _policy_config.create_trained_policy(
                 _config.get_config(args.policy.config), args.policy.dir, default_prompt=args.default_prompt
             )
         case Default():
+            # 使用所选环境的默认 checkpoint。
             return create_default_policy(args.env, default_prompt=args.default_prompt)
 
 
 def main(args: Args) -> None:
+    # 根据 CLI 参数构建策略（checkpoint 或默认）。
     policy = create_policy(args)
     policy_metadata = policy.metadata
 
     # Record the policy's behavior.
     if args.record:
+        # 包装策略以持久化输入/输出，便于调试或离线检查。
         policy = _policy.PolicyRecorder(policy, "policy_records")
 
     hostname = socket.gethostname()
     local_ip = socket.gethostbyname(hostname)
     logging.info("Creating server (host: %s, ip: %s)", hostname, local_ip)
 
+    # 启动 WebSocket 服务器，接收观测字典并返回动作字典。
     server = websocket_policy_server.WebsocketPolicyServer(
         policy=policy,
         host="0.0.0.0",
