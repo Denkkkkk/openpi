@@ -9,6 +9,10 @@ import tyro  # 命令行解析
 
 from examples.aloha_real import env as _env  # ALOHA 真实环境封装
 
+
+
+
+
 @dataclasses.dataclass  # 声明数据类
 class Args:  # 命令行参数结构
     host: str = "0.0.0.0"  # 策略服务器主机地址
@@ -28,6 +32,7 @@ def main(args: Args) -> None:  # 主入口函数
 
     metadata = ws_client_policy.get_server_metadata()  # 获取服务器元数据
     runtime = _runtime.Runtime(  # 构建运行时
+        # 实际上metadata里只用到了初始位姿的定义
         environment=_env.AlohaRealEnvironment(reset_position=metadata.get("reset_pose")),  # 传入environment参数
         agent=_policy_agent.PolicyAgent(  # 创建代理
             policy=action_chunk_broker.ActionChunkBroker(  # 动作分块包装器

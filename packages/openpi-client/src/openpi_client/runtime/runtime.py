@@ -2,10 +2,14 @@ import logging
 import threading
 import time
 
-from openpi_client.runtime import agent as _agent
-from openpi_client.runtime import environment as _environment
+from openpi_client.runtime import agent as _agent   # 封装智能体(model)交互接口
+from openpi_client.runtime import environment as _environment # 封装环境交互接口
 from openpi_client.runtime import subscriber as _subscriber
 
+"""
+ 外部传入 环境接口 、智能体接口、订阅器列表、运行最大频率、回合数、每回合最大步数，即可开始任务执行。
+ 1. 环境接口：提供观测、执行动作、判断终止
+"""
 
 class Runtime:
     """运行时主循环：协调环境、代理、订阅器的交互。"""
@@ -40,7 +44,6 @@ class Runtime:
         """主入口：按回合运行，直到完成或被终止。"""
         for _ in range(self._num_episodes):
             self._run_episode()
-
         # 所有回合结束后再 reset 一次，
         # 对真实机器人很重要：回到安全/初始位
         self._environment.reset()
@@ -63,13 +66,14 @@ class Runtime:
         for subscriber in self._subscribers:
             subscriber.on_episode_start()
 
-        self._in_episode = True
+        self._in_episode = True # 置位，开始本次episode
         self._episode_steps = 0
 
         # 控制频率：每步目标时间间隔
         step_time = 1 / self._max_hz if self._max_hz > 0 else 0
         last_step_time = time.time()
 
+        """in_episode标志位,判断本次episode是否执行完"""
         while self._in_episode:
             self._step()
             self._episode_steps += 1
@@ -77,7 +81,7 @@ class Runtime:
             # 维持 max_hz：如果跑得太快就 sleep
             now = time.time()
             dt = now - last_step_time
-            if dt < step_time:
+            if dt < step_time: # 执行完当前step还有剩余时间就sleep
                 time.sleep(step_time - dt)
                 last_step_time = time.time()
             else:

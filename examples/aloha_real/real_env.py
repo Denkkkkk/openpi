@@ -11,6 +11,11 @@ import numpy as np
 from examples.aloha_real import constants
 from examples.aloha_real import robot_utils
 
+""" 整个环境交互接口的最上层, 定义真机所有信息
+
+
+"""
+
 # This is the reset position that is used by the standard Aloha runtime.
 DEFAULT_RESET_POSITION = [0, -0.96, 1.16, 0, -0.3, 0]
 

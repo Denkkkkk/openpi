@@ -25,11 +25,14 @@ ENV UV_PROJECT_ENVIRONMENT=/.venv
 # Install the project's dependencies using the lockfile and settings
 # 将依赖安装进uv
 RUN uv venv --python 3.11.9 $UV_PROJECT_ENVIRONMENT
+
+# --mount是构建阶段临时挂载缓存或文件，而不把它们拷进镜像层
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     --mount=type=bind,source=packages/openpi-client/pyproject.toml,target=packages/openpi-client/pyproject.toml \
     --mount=type=bind,source=packages/openpi-client/src,target=packages/openpi-client/src \
+# uv sync：按 uv.lock 安装依赖，--frozen：要求 pyproject.toml 与 uv.lock 完全一致，不能重新解析或更新锁文件（不一致就报错）
     GIT_LFS_SKIP_SMUDGE=1 uv sync --frozen --no-install-project --no-dev
 
 # Copy transformers_replace files while preserving directory structure
