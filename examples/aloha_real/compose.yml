@@ -1,5 +1,6 @@
 # Run with:
 # docker compose -f examples/aloha_real/compose.yml up --build
+
 services:
   runtime:
     image: aloha_real
@@ -18,6 +19,7 @@ services:
       - $PWD:/app
       - ../../data:/data
 
+  # 启动 ALOHA 的 ROS 节点（roslaunch aloha ros_nodes.launch），并挂载 dev 访问相机/机械臂设备。
   aloha_ros_nodes:
     image: aloha_real
     depends_on:
@@ -33,6 +35,7 @@ services:
       - /dev:/dev
     command: roslaunch --wait aloha ros_nodes.launch
 
+  # 专门开一个容器运行ros master节点 
   ros_master:
     image: ros:noetic-robot
     network_mode: host
@@ -40,6 +43,7 @@ services:
     command:
       - roscore
 
+  # 专门开一个容器运行openpi_server节点,该节点会自动启动serve_policy.py
   openpi_server:
     image: openpi_server
     build:
